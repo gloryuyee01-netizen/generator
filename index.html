@@ -1,0 +1,28 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ELYRITH · Studio video</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#131617;color:#f4f1e8;font:16px/1.55 'DM Sans',system-ui,sans-serif}main{max-width:840px;margin:auto;padding:6vw 24px}h1{font:clamp(40px,7vw,76px)/1 Georgia,serif;margin:8px 0 32px}label,textarea,input,button,video{display:block;width:100%}label{margin:16px 0 6px}textarea,input{background:#202526;color:inherit;padding:12px;border:1px solid #646c66;border-radius:8px;font:inherit}button{margin-top:24px;background:#daef96;color:#182017;padding:14px;border:0;border-radius:8px;font:bold 16px system-ui;cursor:pointer}video{max-height:480px}button:disabled{opacity:.55}small{color:#c2d3ac}</style>
+<main><small>ELYRITH</small><h1>Studio video</h1><form id="studio"><label for="server">Alamat GPU dari notebook</label><input id="server" type="url" placeholder="https://….gradio.live" required>
+<label for="prompt">Deskripsi adegan</label><textarea id="prompt" rows="4" required maxlength="2000" placeholder="Two anime boys run side by side, arms swinging in a steady rhythm."></textarea>
+<label for="frame">Gambar awal (opsional untuk mode teks)</label><input id="frame" type="file" accept="image/png,image/jpeg,image/webp"><button id="run">Buat video</button></form><p id="status" role="status"></p><video id="result" controls hidden style="display:none"></video><a id="download" hidden style="color:#daef96" target="_blank" rel="noopener">Buka MP4 untuk disimpan</a></main>
+<script type="module">
+const el = id => document.getElementById(id);
+el('studio').onsubmit = async event => {
+ event.preventDefault();
+ el('run').disabled = true;
+ el('status').textContent = 'Menghubungkan GPU…';
+ try {
+  const url = new URL(el('server').value);
+  if(url.protocol !== 'https:' || !url.hostname.endsWith('.gradio.live')) throw Error('Gunakan alamat HTTPS gradio.live dari notebook.');
+  const { Client, handle_file } = await import('https://cdn.jsdelivr.net/npm/@gradio/client@1.15.2/+esm');
+  const client = await Client.connect(url.origin);
+  const file = el('frame').files[0];
+  el('status').textContent = 'Memproses adegan. Biarkan notebook dan tab ini terbuka.';
+  const response = await client.predict('/render', [el('prompt').value.trim(), file ? handle_file(file) : null]);
+  const output = response.data[0]?.url;
+  if(!output) throw Error('GPU belum mengembalikan file video.');
+  el('result').src = output; el('result').hidden=false; el('result').style.display='block';
+  el('download').href=output; el('download').hidden=false;
+  el('status').textContent='Video siap. Simpan sebelum sesi GPU berakhir.';
+ } catch(error) { el('status').textContent='Gagal membuat video. '+(error.message || String(error)); }
+ finally {el('run').disabled=false;}
+};
+</script></html>
